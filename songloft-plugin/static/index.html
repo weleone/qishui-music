@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>汽水音乐下载</title>
+<style>
+  /* 排版借鉴官方 songloft-plugin-downloader：宿主 Material You 色板变量
+     （--md-*，跟随宿主主题/深浅色）+ 顶部渐变 + 命令栏 + 紧凑列表行。
+     宿主未注入变量时用下方兜底色板，深色由媒体查询切换。 */
+  :root {
+    --fb-surface: #f8f9fc; --fb-surface-low: #f1f3f8; --fb-surface-high: #e8ebf2;
+    --fb-surface-highest: #dfe3ec; --fb-on-surface: #1a1c22; --fb-on-variant: #5a5e6b;
+    --fb-outline: #8a8f9d; --fb-outline-variant: #d4d8e2;
+    --fb-primary: #415f91; --fb-on-primary: #ffffff; --fb-primary-container: #d6e3f7;
+    --fb-error: #ba1a1a; --fb-success: #1a7a34;
+    --qs-surface: var(--md-surface, var(--fb-surface));
+    --qs-surface-low: var(--md-surface-container-low, var(--fb-surface-low));
+    --qs-surface-high: var(--md-surface-container-high, var(--fb-surface-high));
+    --qs-surface-highest: var(--md-surface-container-highest, var(--fb-surface-highest));
+    --qs-on-surface: var(--md-on-surface, var(--fb-on-surface));
+    --qs-on-variant: var(--md-on-surface-variant, var(--fb-on-variant));
+    --qs-outline: var(--md-outline, var(--fb-outline));
+    --qs-outline-variant: var(--md-outline-variant, var(--fb-outline-variant));
+    --qs-primary: var(--md-primary, var(--fb-primary));
+    --qs-on-primary: var(--md-on-primary, var(--fb-on-primary));
+    --qs-primary-container: var(--md-primary-container, var(--fb-primary-container));
+    --qs-error: var(--md-error, var(--fb-error));
+    --qs-success: var(--md-success, var(--fb-success));
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fb-surface: #14161c; --fb-surface-low: #1a1d25; --fb-surface-high: #232733;
+      --fb-surface-highest: #2c3140; --fb-on-surface: #e4e6ee; --fb-on-variant: #a6abb9;
+      --fb-outline: #6b7080; --fb-outline-variant: #343947;
+      --fb-primary: #a9c6f5; --fb-on-primary: #17335e; --fb-primary-container: #2b4368;
+      --fb-error: #f2b8b5; --fb-success: #7fd79a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { position: relative; font-family: 'Roboto', 'NotoSansSC', 'Noto Sans SC', system-ui, sans-serif;
+    margin: 0 auto; padding: 12px 16px 28px; max-width: 800px;
+    background: var(--qs-surface); color: var(--qs-on-surface); font-size: 14px; line-height: 1.45; }
+  body::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 220px;
+    background: linear-gradient(180deg, var(--qs-primary-container), transparent);
+    opacity: .45; pointer-events: none; }
+  body > * { position: relative; }
+  a { color: var(--qs-primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* 页头：标题 + 状态胶囊 + 目录标注，同官方 appbar 形制 */
+  .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 48px; margin: 0 0 4px; }
+  .title-row h2 { margin: 0; font-size: 20px; font-weight: 600; line-height: 26px; }
+  /* 标题后缀 (前端)：与下载目录 chip 同字号同灰色，基线对齐 */
+  .title-frontend { font-size: 12px; font-weight: 400; color: var(--qs-on-variant); vertical-align: baseline; }
+  .title-row h3 { margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; }
+  .title-row.organize { min-height: 0; margin: 22px 0 2px; }
+  /* 状态徽章与目录 chip 同高同基线：统一 inline-flex 垂直居中、min-height、
+     横向 padding 与 line-height；#health 的 margin 归零盖掉 .hint 的 margin-top */
+  #health, .dir-label { display: inline-flex; align-items: center; box-sizing: border-box;
+    min-height: 26px; margin: 0; padding: 0 10px; line-height: 1.2;
+    max-width: 100%; overflow-wrap: anywhere; }
+  #health { cursor: pointer; font-size: 12.5px; font-weight: 600;
+    border-radius: 999px; word-break: break-all;
+    background: var(--qs-surface-high); color: var(--qs-on-variant); }
+  #health.ok { color: var(--qs-success);
+    background: color-mix(in srgb, var(--qs-success) 13%, transparent); }
+  #health.error { color: var(--qs-error);
+    background: color-mix(in srgb, var(--qs-error) 12%, transparent); }
+  #health.checking { opacity: .65; font-weight: 500; }
+  .dir-label { font-size: 12px; color: var(--qs-on-variant); word-break: break-all;
+    background: var(--qs-surface-high); border-radius: 8px; }
+  /* 「搭建后端服务」链接：标题行最右侧右对齐不折行；窄屏随标题行换行到下一行仍居右 */
+  .backend-link { font-size: 12.5px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 2px; }
+  .backend-link-wrap { position: relative; margin-left: auto; display: inline-flex; }
+  .backend-link-tip { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20;
+    width: max-content; max-width: min(320px, 80vw); padding: 6px 8px; border-radius: 8px;
+    background: rgba(0,0,0,.45); color: #fff; font-size: 12px; line-height: 1.45;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); text-shadow: 0 1px 2px rgba(0,0,0,.45);
+    white-space: normal; word-break: break-all; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 120ms ease; }
+  .health-wrap { margin-left: 0; }
+  .backend-link-wrap:hover .backend-link-tip,
+  .backend-link-wrap:focus-within .backend-link-tip { opacity: 1; visibility: visible; }
+  /* 刷新插件数据按钮：标题行最右侧，紧凑描边，与状态徽章同高 */
+  .refresh-page-btn { display: inline-flex; align-items: center; gap: 4px; flex: none;
+    height: 26px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; }
+  .refresh-page-btn svg { flex: none; }
+
+  /* 卡片：surface 渐变 + outline-variant 描边 + 大圆角，无阴影（官方设置卡形制） */
+  .card { border: 1px solid var(--qs-outline-variant); border-radius: 20px;
+    background: linear-gradient(150deg, var(--qs-surface), var(--qs-surface-low));
+    padding: 16px; margin-top: 8px; }
+
+  /* 表单控件：surface-container-high 底 + 8/12 圆角 + 聚焦主色描边光环 */
+  textarea, input, select { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px;
+    border: 1px solid var(--qs-outline-variant); border-radius: 12px;
+    background: var(--qs-surface-high); color: var(--qs-on-surface); outline: none;
+    transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease; }
+  textarea { padding: 10px 12px; min-height: 56px; resize: vertical; line-height: 1.45; }
+  textarea::placeholder, input::placeholder { color: var(--qs-on-variant); }
+  textarea:focus, input:focus, select:focus { border-color: var(--qs-primary);
+    background: var(--qs-surface);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--qs-primary) 14%, transparent); }
+  input[type="checkbox"] { width: 16px; height: 16px; flex: none; margin: 0;
+    accent-color: var(--qs-primary); cursor: pointer; }
+
+  /* 按钮：filled 主色 / outlined 描边，8 圆角，紧凑高度 */
+  button { box-sizing: border-box; height: 34px; padding: 0 16px; font: inherit; font-size: 13.5px;
+    font-weight: 600; line-height: 1; border: 1px solid transparent; border-radius: 8px;
+    background: var(--qs-primary); color: var(--qs-on-primary); cursor: pointer;
+    transition: filter 160ms ease, background 160ms ease, border-color 160ms ease, transform 80ms ease; }
+  button:hover:not(:disabled) { filter: brightness(1.07); }
+  button:active:not(:disabled) { transform: scale(.98); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.secondary { background: var(--qs-surface); color: var(--qs-on-surface);
+    border-color: var(--qs-outline-variant); font-weight: 500; }
+  button.secondary:hover:not(:disabled) { filter: none; border-color: var(--qs-primary);
+    background: var(--qs-surface-high); }
+
+  .download-row { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }
+  /* 链接框外包一层相对定位容器，× 清除按钮内嵌在输入框右侧，
+     不占布局宽度、不挤压「下载」按钮，输入框与按钮仍同高 40px */
+  .url-wrap { position: relative; flex: 1 1 auto; min-width: 0; }
+  .download-row .url-wrap input { width: 100%; height: 40px; padding: 0 36px 0 12px; }
+  .download-row > button { flex: none; align-self: center; height: 40px; padding: 0 22px; font-size: 14px; }
+  .clear-url-btn { position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+    width: 28px; height: 28px; padding: 0; border-radius: 999px;
+    background: transparent; color: var(--qs-on-variant);
+    font-size: 18px; font-weight: 400; line-height: 1; }
+  .clear-url-btn:hover:not(:disabled) { filter: none; color: var(--qs-on-surface);
+    background: var(--qs-surface-highest); }
+  .clear-url-btn:active:not(:disabled) { transform: translateY(-50%) scale(.94); }
+  .clear-url-btn[hidden] { display: none; }
+  /* 待下载标题行：右侧圆形 ➕ 按钮（与 ➡️ 同款 emoji 风格），点击展开链接输入行；悬停半透明气泡 */
+  .download-head { display: flex; align-items: center; gap: 8px; }
+  .download-head h3 { margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; }
+  .add-toggle-wrap { position: relative; flex: none; display: inline-flex; margin-left: auto; }
+  #toggleAddBtn { width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; border-radius: 999px;
+    font-size: 12px; font-weight: 400; line-height: 1; }
+  .add-toggle-tip { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20;
+    width: max-content; padding: 6px 8px; border-radius: 8px;
+    background: rgba(0,0,0,.45); color: #fff;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); text-shadow: 0 1px 2px rgba(0,0,0,.45);
+    font-size: 12px; line-height: 1.45; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 120ms ease; }
+  .add-toggle-wrap:hover .add-toggle-tip,
+  .add-toggle-wrap:focus-within .add-toggle-tip { opacity: 1; visibility: visible; }
+  #addDownloadPanel { margin-top: 12px; }
+  #addDownloadPanel[hidden] { display: none; }
+  /* 「下载/添加」绿色填充（汽水绿渐变，与复制链接一致），hover 加深 */
+  #downloadBtn, #queueAddBtn { background: linear-gradient(135deg, #34c759, #128a43);
+    color: #fff; border-color: #128a43; }
+  #downloadBtn:hover:not(:disabled), #queueAddBtn:hover:not(:disabled) { filter: none; border-color: #0d6e35;
+    background: linear-gradient(135deg, #2ab04e, #0d6e35); }
+  .hint { font-size: 12.5px; line-height: 1.55; color: var(--qs-on-variant); margin-top: 8px; }
+  /* VIP/限免小徽章：内联 SVG 圆角牌，高度贴合说明文字行高，基线微调对齐 */
+  .vip-badge { display: inline-block; vertical-align: -3px; margin: 0 1px; }
+  #progressWrap { display: none; height: 6px; background: var(--qs-surface-highest);
+    border-radius: 999px; margin-top: 12px; overflow: hidden; }
+  #progressBar { height: 100%; width: 0; background: var(--qs-primary);
+    border-radius: 999px; transition: width .3s; }
+  .row { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+  #status { font-size: 13.5px; white-space: pre-wrap; word-break: break-all; }
+  #status:empty { display: none; }
+  #status.error { color: var(--qs-error); }
+  #failList { display: none; margin-top: 10px; }
+  .fail-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .fail-toolbar button { flex: none; height: 32px; padding: 0 14px; font-size: 13px; }
+  #failMsg { margin-top: 0; }
+  #failMsg:empty { display: none; }
+  .fail-row { display: flex; gap: 8px; align-items: center; padding: 8px 10px; margin-top: 6px;
+    border: 1px solid color-mix(in srgb, var(--qs-error) 35%, transparent); border-radius: 12px;
+    background: color-mix(in srgb, var(--qs-error) 6%, var(--qs-surface)); }
+  .fail-link { flex: 1 1 auto; min-width: 0; font-size: 13px; word-break: break-all; }
+  .list-num { flex: none; font-size: 12.5px; color: var(--qs-on-variant);
+    font-variant-numeric: tabular-nums; min-width: 1.5em; text-align: right; }
+  .fail-row button { flex: none; height: 32px; padding: 0 14px; font-size: 13px; }
+  .fail-row .fail-delete-btn:hover:not(:disabled) { color: var(--qs-error);
+    border-color: var(--qs-error); background: var(--qs-surface); }
+  /* 待下载队列：左侧绿色「下载」+编号+链接+右侧红色「删除」，点每行「下载」单独下载 */
+  #queueList { display: none; margin-top: 12px; }
+  .queue-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .queue-toolbar button { flex: none; height: 32px; padding: 0 14px; font-size: 13px; }
+  #queueMsg { margin-top: 0; }
+  #queueMsg:empty { display: none; }
+  .queue-row { display: flex; gap: 8px; align-items: center; padding: 8px 10px; margin-top: 6px;
+    border: 1px solid var(--qs-outline-variant); border-radius: 12px; background: var(--qs-surface); }
+  .queue-link { flex: 1 1 auto; min-width: 0; font-size: 13px; word-break: break-all; }
+  .queue-row button { flex: none; height: 32px; padding: 0 14px; font-size: 13px; }
+  /* 队列行左侧「下载」：汽水绿渐变填充白字，hover 加深 */
+  .queue-row .queue-download-btn { background: linear-gradient(135deg, #34c759, #128a43);
+    color: #fff; border-color: #128a43; }
+  .queue-row .queue-download-btn:hover:not(:disabled) { filter: none; border-color: #0d6e35;
+    background: linear-gradient(135deg, #2ab04e, #0d6e35); }
+  /* 队列行右侧「删除」：红色填充白字（与批量删除一致），hover 加深 */
+  .queue-row .queue-delete-btn { background: #c62828; color: #fff; border-color: #c62828; }
+  .queue-row .queue-delete-btn:hover:not(:disabled) { filter: none; background: #a51f1f;
+    border-color: #a51f1f; }
+  /* 待下载卡片整体压缩一档：内边距/标题/输入行/按钮收紧，不影响原下载栏 */
+  .card.queue-card { padding: 12px 14px; }
+  .queue-card .download-head h3 { font-size: 14px; line-height: 20px; }
+  .queue-card #toggleAddBtn { width: 26px; height: 26px; min-width: 26px; min-height: 26px; font-size: 11px; }
+  .queue-card #addDownloadPanel { margin-top: 8px; }
+  .queue-card .download-row .url-wrap input { height: 36px; padding: 0 32px 0 10px; }
+  .queue-card .download-row > button { height: 36px; padding: 0 16px; font-size: 13.5px; }
+  .queue-card .clear-url-btn { width: 24px; height: 24px; font-size: 16px; }
+  .queue-card #queueList { margin-top: 8px; }
+  .queue-card .queue-row { padding: 6px 8px; margin-top: 4px; }
+  .queue-card .queue-row button { height: 28px; padding: 0 12px; font-size: 12.5px; }
+
+  /* 整理命令栏：官方筛选栏形制，一行紧凑排布 */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin-top: 12px; padding: 8px 10px;
+    border: 1px solid var(--qs-outline-variant); border-radius: 12px;
+    background: var(--qs-surface-low); }
+  .toolbar button { flex: none; height: 32px; padding: 0 14px; font-size: 13px; }
+  /* 整理工具栏「批量删除」：红色填充白字（固定红，深浅色下都醒目），hover 加深 */
+  .toolbar .delete-btn { background: #c62828; color: #fff; border-color: #c62828; }
+  .toolbar .delete-btn:hover:not(:disabled) { filter: none; background: #a51f1f;
+    border-color: #a51f1f; }
+  /* 整理目标目录 chip 在「保存并移动」右侧同行居中；窄屏可收缩折行，不挤压按钮 */
+  .toolbar .dir-label { flex: 0 1 auto; min-width: 0; }
+  label.select-all { display: inline-flex; gap: 6px; align-items: center; justify-content: center;
+    box-sizing: border-box; height: 32px; line-height: 1; vertical-align: middle;
+    padding: 0 10px; border: 1px solid var(--qs-outline-variant); border-radius: 8px;
+    background: var(--qs-surface); font-size: 13px; cursor: pointer; }
+  label.select-all > input[type="checkbox"] { margin: 0; padding: 0; align-self: center;
+    vertical-align: middle; }
+  label.select-all > span { display: inline-flex; align-items: center; line-height: 1; transform: translateY(1px); }
+  #fetchMsg { margin-top: 0; margin-left: auto; text-align: right; }
+  /* 整理完成汇总：工具栏内独占一行居中显示（与正在整理进度同位置感），3 秒自动消失 */
+  #fetchMsg.centered { flex: 1 1 100%; margin-left: 0; text-align: center; }
+  /* 整理进度：工具栏下方文案居中，下带与下载同款全宽蓝色进度条，结束自动消失 */
+  #organizeProgressWrap { display: none; margin-top: 10px; text-align: center; }
+  #organizeProgressText { margin-top: 0; text-align: center; word-break: break-all; }
+  #organizeProgressTrack { height: 6px; background: var(--qs-surface-highest);
+    border-radius: 999px; margin-top: 8px; overflow: hidden; }
+  #organizeProgressBar { height: 100%; width: 0; background: var(--qs-primary);
+    border-radius: 999px; transition: width .3s; }
+
+  /* 整理列表行：官方歌曲行形制，hover 浮起底色，密度不降 */
+  #fetchList { margin-top: 6px; }
+  .file-card { border: 1px solid transparent; border-radius: 12px;
+    padding: 7px 10px 9px; margin-top: 2px;
+    transition: background 160ms ease, border-color 160ms ease; }
+  .file-card:hover { border-color: var(--qs-outline-variant); background: var(--qs-surface-low); }
+  .file-card .fname-row { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .file-card .fname-wrap { position: relative; flex: 1 1 auto; min-width: 0; display: inline-flex; }
+  .file-card .fname { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 13.5px;
+    line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 文件名悬停半透明气泡：文件名全文 + 封面（悬停才请求），与复制链接气泡同款 */
+  .file-card .fname-tip { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20;
+    width: max-content; max-width: min(260px, 80vw); padding: 8px; border-radius: 8px;
+    background: rgba(0,0,0,.45); color: #fff; font-size: 12px; line-height: 1.45;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); text-shadow: 0 1px 2px rgba(0,0,0,.45);
+    word-break: break-all; white-space: normal; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 120ms ease; }
+  .file-card .fname-wrap:hover .fname-tip { opacity: 1; visibility: visible; }
+  .file-card .fname-tip img { display: block; width: 160px; height: 160px; object-fit: cover;
+    border-radius: 6px; margin-bottom: 6px; }
+  .file-card .fmeta { flex: none; margin-left: auto; display: inline-flex; align-items: center;
+    gap: 4px; font-size: 12px; color: var(--qs-on-variant);
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .file-card .fmeta .vip-badge { margin: 0; vertical-align: middle; }
+  /* 整理行「复制链接」：汽水绿渐变填充白字（与 logo 一致），hover 加深 */
+  .file-card .copy-link-btn { flex: none; height: 24px; padding: 0 8px; font-size: 12px;
+    font-weight: 600; line-height: 1; background: linear-gradient(135deg, #34c759, #128a43);
+    color: #fff; border-color: #128a43; white-space: nowrap; }
+  .file-card .copy-link-btn:hover:not(:disabled) { filter: none; border-color: #0d6e35;
+    background: linear-gradient(135deg, #2ab04e, #0d6e35); }
+  /* 整理行播放按钮：与复制链接同高同款，汽水绿渐变填充白字，hover 加深 */
+  .file-card .play-btn { flex: none; height: 24px; padding: 0 8px; font-size: 12px;
+    font-weight: 600; line-height: 1; color: #fff; border-color: #128a43;
+    background: linear-gradient(135deg, #34c759, #128a43); white-space: nowrap; }
+  .file-card .play-btn:hover:not(:disabled) { filter: none; border-color: #0d6e35;
+    background: linear-gradient(135deg, #2ab04e, #0d6e35); }
+  .file-card .play-btn.playing { background: linear-gradient(135deg, #2ab04e, #0d6e35); color: #fff; }
+  /* 试听进度气泡：点播放后在按钮上方弹出，黑底半透明，进度条可拖动 seek，带当前/总时长 */
+  .file-card .play-wrap { position: relative; flex: none; display: inline-flex; }
+  .file-card .play-bubble { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 30;
+    width: min(280px, 80vw); box-sizing: border-box; padding: 10px 28px 10px 12px; border-radius: 10px;
+    background: rgba(0,0,0,.45); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.45); font-size: 12px; line-height: 1.45;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    box-shadow: 0 4px 14px rgba(0,0,0,.25); opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(2px); transition: opacity 120ms ease, transform 120ms ease; }
+  .file-card .play-wrap.active .play-bubble { opacity: 1; visibility: visible;
+    pointer-events: auto; transform: translateY(0); }
+  .file-card .play-bubble-row { display: flex; align-items: center; gap: 8px; }
+  .file-card .play-range { flex: 1 1 auto; min-width: 0; width: auto; height: 20px; margin: 0;
+    padding: 0; border: 0; border-radius: 0; background: transparent; accent-color: #34c759;
+    cursor: pointer; }
+  .file-card .play-range:focus { background: transparent; box-shadow: none; }
+  .file-card .play-time { flex: none; color: #fff; font-weight: 600;
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .file-card .play-bubble-close { position: absolute; top: 2px; right: 3px; width: 20px; height: 20px;
+    padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit;
+    font-size: 15px; font-weight: 400; line-height: 1; opacity: .72; }
+  .file-card .play-bubble-close:hover:not(:disabled) { filter: none; opacity: 1;
+    background: rgba(255,255,255,.18); }
+  .file-card .play-bubble-close:active:not(:disabled) { transform: scale(.92); }
+  /* 整理行单独「删除」：复制链接右侧，红色填充白字（与批量删除一致），hover 加深 */
+  .file-card .file-delete-btn { flex: none; height: 24px; padding: 0 8px; font-size: 12px;
+    font-weight: 600; line-height: 1; background: #c62828; color: #fff;
+    border-color: #c62828; white-space: nowrap; }
+  .file-card .file-delete-btn:hover:not(:disabled) { filter: none; background: #a51f1f;
+    border-color: #a51f1f; }
+  .file-card .copy-link-wrap { position: relative; flex: none; display: inline-flex; }
+  .file-card .copy-link-tip, .file-card .meta-tip { position: absolute; bottom: calc(100% + 6px); z-index: 20;
+    width: max-content; max-width: min(320px, 80vw); padding: 6px 8px; border-radius: 8px;
+    background: rgba(0,0,0,.45); color: #fff; font-size: 12px; line-height: 1.45;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); text-shadow: 0 1px 2px rgba(0,0,0,.45);
+    word-break: break-all; white-space: normal; box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 120ms ease; }
+  .file-card .copy-link-tip { right: 0; }
+  .file-card .copy-link-wrap:hover .copy-link-tip,
+  .file-card .copy-link-wrap:focus-within .copy-link-tip { opacity: 1; visibility: visible; }
+  /* 右侧时长/码率/大小：每项悬停气泡说明，与复制链接气泡同款 */
+  .file-card .meta-item { position: relative; display: inline-flex; }
+  .file-card .meta-tip { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  .file-card .meta-item:hover .meta-tip { opacity: 1; visibility: visible; }
+  .file-card .fields { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; align-items: flex-end; }
+  .file-card label { flex: 1 1 130px; min-width: 0; font-size: 11px; font-weight: 600;
+    letter-spacing: .2px; color: var(--qs-on-variant); }
+  .file-card input { margin-top: 3px; height: 32px; padding: 0 10px; font-size: 13.5px; border-radius: 8px; }
+  .file-card input[type="checkbox"] { height: 16px; padding: 0; margin-top: 0; }
+  .file-card .add-tag-btn { flex: none; height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500;
+    background: var(--qs-surface); color: var(--qs-on-surface); border-color: var(--qs-outline-variant);
+    white-space: nowrap; }
+  .file-card .add-tag-btn:hover:not(:disabled) { filter: none; border-color: var(--qs-primary);
+    background: var(--qs-surface-high); }
+  .custom-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .custom-fields:empty { display: none; }
+  .custom-field { display: flex; gap: 4px; align-items: center; flex: 1 1 220px; min-width: 0; }
+  .custom-field select, .custom-field input { height: 32px; padding: 0 8px; font-size: 13.5px; border-radius: 8px; }
+  .custom-field select { flex: none; width: auto; }
+  .custom-field .tag-name { flex: 0 1 110px; min-width: 0; display: none; }
+  .custom-field .tag-value { flex: 1 1 auto; min-width: 0; width: auto; }
+  .custom-field .remove-tag-btn { flex: none; width: 32px; height: 32px; padding: 0; font-size: 14px;
+    background: var(--qs-surface); color: var(--qs-on-variant); border-color: var(--qs-outline-variant); }
+  .custom-field .remove-tag-btn:hover:not(:disabled) { filter: none; color: var(--qs-error);
+    border-color: var(--qs-error); background: var(--qs-surface); }
+  .file-msg { font-size: 12.5px; margin-top: 5px; white-space: pre-wrap; word-break: break-all;
+    color: var(--qs-on-variant); }
+  .file-msg:empty { display: none; }
+  .file-msg.error { color: var(--qs-error); }
+
+  /* Tagr 链接：「整理下载」标题行右侧并排一行，右对齐不折行 */
+  .title-row.organize { flex-wrap: nowrap; }
+  .title-row.organize h3 { flex: none; }
+  .tagr-links { display: flex; flex-wrap: nowrap; white-space: nowrap;
+    justify-content: flex-end; align-items: center; gap: 6px;
+    margin-left: auto; font-size: 12.5px; }
+  .tagr-links a { white-space: nowrap; display: inline-flex; align-items: center; gap: 2px; }
+  .tagr-links .backend-link-wrap { margin-left: 0; }
+  .tagr-links .sep { color: var(--qs-on-variant); }
+
+  /* 设置：官方设置分区卡 */
+  details.card { margin-top: 24px; padding: 0; overflow: hidden; }
+  details summary { cursor: pointer; list-style: none; padding: 14px 16px;
+    font-size: 14px; font-weight: 600; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: '›'; float: right; color: var(--qs-on-variant);
+    transition: transform 160ms ease; }
+  details[open] summary::after { transform: rotate(90deg); }
+  .settings-body { padding: 2px 16px 16px; }
+  details label { display: block; margin-top: 12px; font-size: 12px; font-weight: 600;
+    letter-spacing: .2px; color: var(--qs-on-variant); }
+  details input { margin-top: 5px; height: 40px; padding: 0 12px; }
+  /* 设置输入框 × 清除：与下载链接框一致，有内容才显示，内嵌右侧不占布局 */
+  .settings-input-wrap { position: relative; display: block; margin-top: 5px; }
+  .settings-input-wrap input { width: 100%; margin-top: 0; padding-right: 38px; }
+  /* 「留空 = /app/music」占位提示再淡一档 */
+  #targetDir::placeholder { color: color-mix(in srgb, var(--qs-on-variant) 52%, transparent); }
+  /* 密码框眼睛：右侧内嵌按钮，点切换明文/隐藏；× 在眼睛左侧并排不重叠 */
+  .password-wrap { position: relative; display: block; }
+  .password-wrap input { width: 100%; padding-right: 74px; }
+  .password-wrap .clear-url-btn { right: 41px; }
+  .toggle-password-btn { position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+    width: 32px; height: 32px; min-width: 32px; padding: 0; font-size: 16px; line-height: 1;
+    background: transparent; border: none; border-radius: 50%; cursor: pointer;
+    color: var(--qs-on-variant); display: inline-flex; align-items: center; justify-content: center; }
+  .toggle-password-btn:hover:not(:disabled) { filter: none; color: var(--qs-on-surface); background: var(--qs-surface-high); }
+  .toggle-password-btn svg { display: block; }
+  .toggle-password-btn:active:not(:disabled) { transform: translateY(-50%) scale(.94); }
+  #settingsMsg:empty { display: none; }
+
+  @media (max-width: 420px) {
+    body { padding: 10px 12px 24px; }
+    .card { padding: 12px; border-radius: 16px; }
+    details.card { padding: 0; }
+    .download-row button { padding: 0 16px; }
+    #fetchMsg { margin-left: 0; text-align: left; flex-basis: 100%; }
+    #fetchMsg:empty { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="title-row"><h2>汽水音乐下载<span class="title-frontend">(前端)</span></h2><span class="dir-label">下载目录：<span id="fetchDirLabel">/app/music/fetch</span></span><span class="backend-link-wrap health-wrap"><span id="health" class="hint" aria-label="后端服务状态，点击重新检测"></span><span class="backend-link-tip" id="healthTip">http://192.168.2.3:8107</span></span><span class="backend-link-wrap"><a class="backend-link" href="https://hub.docker.com/r/weleone/qishui-music" target="_blank" rel="noopener" aria-label="搭建后端服务：https://hub.docker.com/r/weleone/qishui-music">➡️搭建后端服务</a><span class="backend-link-tip">https://hub.docker.com/r/weleone/qishui-music</span></span><button type="button" id="refreshPageBtn" class="secondary refresh-page-btn" title="刷新插件数据" aria-label="刷新插件数据"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>刷新</button></div>
+<section class="card">
+<div class="download-row">
+  <div class="url-wrap"><input id="url" type="text" placeholder="粘贴汽水音乐分享链接" autocomplete="off" spellcheck="false"><button id="clearUrlBtn" class="clear-url-btn" type="button" title="清除链接" aria-label="清除链接" hidden>×</button></div>
+  <button id="downloadBtn">下载</button>
+</div>
+<div class="hint">注意：<svg class="vip-badge" width="30" height="15" viewBox="0 0 30 15" role="img" aria-label="VIP"><title>VIP</title><defs><linearGradient id="vipGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7b733"/><stop offset="1" stop-color="#e8760a"/></linearGradient></defs><rect width="30" height="15" rx="3.5" fill="url(#vipGold)"/><text x="15" y="11" text-anchor="middle" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="#fff">VIP</text></svg><svg class="vip-badge" width="30" height="15" viewBox="0 0 30 15" role="img" aria-label="限免"><title>限免</title><defs><linearGradient id="freeGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34c759"/><stop offset="1" stop-color="#128a43"/></linearGradient></defs><rect width="30" height="15" rx="3.5" fill="url(#freeGreen)"/><text x="15" y="11" text-anchor="middle" font-size="9" font-weight="700" letter-spacing="1" fill="#fff">限免</text></svg>试听片段30s-60s</div>
+<div id="progressWrap"><div id="progressBar"></div></div>
+<div class="row">
+  <div id="status"></div>
+</div>
+<div id="failList">
+  <div class="fail-toolbar">
+    <label class="select-all"><input type="checkbox" id="failSelectAll"><span>全选</span></label>
+    <button id="batchRetryBtn" class="secondary">批量重新下载</button>
+    <button id="batchDeleteBtn" class="secondary">批量删除</button>
+    <span id="failMsg" class="hint"></span>
+  </div>
+  <div id="failRows"></div>
+</div>
+</section>
+<section class="card queue-card">
+<div class="download-head"><h3>⏳ 待下载</h3><span class="add-toggle-wrap"><button id="toggleAddBtn" class="secondary" type="button" aria-label="添加下载链接" aria-expanded="false">➕</button><span class="add-toggle-tip">添加下载链接</span></span></div>
+<div id="addDownloadPanel" hidden>
+<div class="download-row">
+  <div class="url-wrap"><input id="queueUrl" type="text" placeholder="粘贴分享链接" autocomplete="off" spellcheck="false"><button id="clearQueueUrlBtn" class="clear-url-btn" type="button" title="清除链接" aria-label="清除链接" hidden>×</button></div>
+  <button id="queueAddBtn" type="button">添加</button>
+  <button id="cancelAddBtn" class="secondary" type="button">取消</button>
+</div>
+</div>
+<div id="queueList">
+  <div class="queue-toolbar">
+    <span id="queueMsg" class="hint"></span>
+  </div>
+  <div id="queueRows"></div>
+</div>
+</section>
+<div class="title-row organize"><h3>🗂️ 整理下载</h3><div class="tagr-links"><span class="backend-link-wrap"><a id="tagrLink" href="http://192.168.2.3:8307" target="_blank" rel="noopener" aria-label="打开 Tagr：http://192.168.2.3:8307">➡️打开 Tagr</a><span class="backend-link-tip" id="tagrLinkTip">http://192.168.2.3:8307</span></span><span class="sep">·</span><span class="backend-link-wrap"><a href="https://hub.docker.com/r/weleone/tagr-zh" target="_blank" rel="noopener" aria-label="搭建 Tagr：https://hub.docker.com/r/weleone/tagr-zh">➡️搭建 Tagr</a><span class="backend-link-tip">https://hub.docker.com/r/weleone/tagr-zh</span></span></div></div>
+<div class="hint">下载后请在一小时内整理，后端保留一小时自动删除 · mp3 文件超过 10MB 用 Tagr标签编辑器 处理（新版宿主不受限）</div>
+<div class="toolbar">
+  <button id="refreshFetchBtn" class="secondary">刷新列表</button>
+  <label class="select-all"><input type="checkbox" id="selectAll"><span>全选</span></label>
+  <button id="organizeSelectedBtn">保存并移动</button>
+  <button id="deleteSelectedBtn" class="delete-btn">批量删除</button>
+  <span class="dir-label">移动目录：<span id="targetDirLabel">/app/music</span></span>
+  <span id="fetchMsg" class="hint"></span>
+</div>
+<div id="organizeProgressWrap"><div id="organizeProgressText" class="hint"></div><div id="organizeProgressTrack"><div id="organizeProgressBar"></div></div></div>
+<div id="fetchList"></div>
+
+<details id="settings" class="card">
+  <summary>⚙️ 设置</summary>
+  <div class="settings-body">
+  <div class="hint" style="margin-top:6px">本插件是前端，下载由后端汽水音乐下载服务完成，请先搭建后端并在下方填写地址。</div>
+  <label>汽水音乐下载服务地址 (内网/外网)
+    <span class="settings-input-wrap"><input id="baseUrl" placeholder="http://192.168.2.3:8107"><button id="clearBaseUrlBtn" class="clear-url-btn" type="button" title="清除服务地址" aria-label="清除服务地址" hidden>×</button></span>
+  </label>
+  <label>汽水音乐下载服务账号
+    <span class="settings-input-wrap"><input id="username" autocomplete="username" placeholder="后端开了登录才填，没开可留空"><button id="clearUsernameBtn" class="clear-url-btn" type="button" title="清除账号" aria-label="清除账号" hidden>×</button></span>
+  </label>
+  <label>密码
+    <span class="settings-input-wrap password-wrap"><input id="password" type="password" autocomplete="current-password" placeholder="后端开了登录才填，没开可留空"><button id="clearPasswordBtn" class="clear-url-btn" type="button" title="清除密码" aria-label="清除密码" hidden>×</button><button id="togglePasswordBtn" class="toggle-password-btn" type="button" title="显示密码" aria-label="显示密码" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+  </label>
+  <label>下载目录（相对音乐根目录 /app/music）
+    <span class="settings-input-wrap"><input id="fetchDir" placeholder="fetch"><button id="clearFetchDirBtn" class="clear-url-btn" type="button" title="清除下载目录" aria-label="清除下载目录" hidden>×</button></span>
+  </label>
+  <label>整理目标目录（相对音乐根目录 /app/music，留空表示根目录本身）
+    <span class="settings-input-wrap"><input id="targetDir" placeholder="留空 = /app/music"><button id="clearTargetDirBtn" class="clear-url-btn" type="button" title="清除整理目标目录" aria-label="清除整理目标目录" hidden>×</button></span>
+  </label>
+  <label>Tagr 地址 (内网/外网)
+    <span class="settings-input-wrap"><input id="tagrUrl" placeholder="http://192.168.2.3:8307"><button id="clearTagrUrlBtn" class="clear-url-btn" type="button" title="清除 Tagr 地址" aria-label="清除 Tagr 地址" hidden>×</button></span>
+  </label>
+  <div class="row">
+    <button id="saveBtn" class="secondary">保存设置</button>
+  </div>
+  <div id="settingsMsg" class="hint"></div>
+  </div>
+</details>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function apiGet(path) {
+  if (window.SongloftPlugin && SongloftPlugin.apiGet) return SongloftPlugin.apiGet(path);
+  const r = await fetch(path.replace(/^\//, ''));
+  return r.json().catch(() => ({ error: 'HTTP ' + r.status }));
+}
+async function apiPost(path, body) {
+  if (window.SongloftPlugin && SongloftPlugin.apiPost) return SongloftPlugin.apiPost(path, body);
+  const r = await fetch(path.replace(/^\//, ''), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}),
+  });
+  return r.json();
+}
+
+let statusTimer = null;
+// onAutoClear：提示自动消失时一并执行的清理（如下载进度条跟「下载完成」一起消失）。
+function setStatus(text, isError, autoClearMs, onAutoClear) {
+  if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
+  $('status').textContent = text || '';
+  $('status').className = isError ? 'error' : '';
+  if (autoClearMs && text) {
+    statusTimer = setTimeout(() => {
+      statusTimer = null;
+      if ($('status').textContent === text) {
+        $('status').textContent = '';
+        $('status').className = '';
+        if (onAutoClear) onAutoClear();
+      }
+    }, autoClearMs);
+  }
+}
+let fetchMsgTimer = null;
+// 整理区提示统一入口：新提示取消旧的自动消失计时；
+// autoClearMs 只给整理成功汇总用（3 秒消失，与下载完成一致），失败/错误提示不传、保留显示；
+// centered 只给整理完成汇总用，居中独占一行，其余提示保持工具栏右侧。
+function setFetchMsg(text, autoClearMs, centered) {
+  if (fetchMsgTimer) { clearTimeout(fetchMsgTimer); fetchMsgTimer = null; }
+  const el = $('fetchMsg');
+  el.textContent = text || '';
+  el.classList.toggle('centered', !!centered);
+  if (autoClearMs && text) {
+    fetchMsgTimer = setTimeout(() => {
+      fetchMsgTimer = null;
+      if (el.textContent === text) {
+        el.textContent = '';
+        el.classList.remove('centered');
+      }
+    }, autoClearMs);
+  }
+}
+// 下载失败记录：可累积多条（同一链接重复失败不重复添加），每行复选框+序号+
+// 链接文本+「重新下载」「删除」，上方批量行可全选后批量重新下载/批量删除。
+let failEntries = [];
+let downloading = false;
+let batchRetrying = false;
+// 待下载队列：单独的添加链接功能，链接先排队，点每行「下载」单独下载。
+// 队列持久化到插件 storage（后端 /api/queue），刷新页面后恢复，不丢。
+let queueEntries = [];
+let queueDownloading = false;
+let queueLoadPromise = null;
+let queuePersistChain = Promise.resolve();
+let refreshingPluginData = false;
+function isBusy() { return downloading || batchRetrying || queueDownloading || refreshingPluginData; }
+
+function updateFailSelectAll() {
+  const total = failEntries.length;
+  const checked = failEntries.filter((e) => e.checkbox.checked).length;
+  const box = $('failSelectAll');
+  box.checked = total > 0 && checked === total;
+  box.indeterminate = checked > 0 && checked < total;
+  const busy = isBusy();
+  box.disabled = busy || total === 0;
+  $('batchRetryBtn').disabled = busy || total === 0;
+  $('batchDeleteBtn').disabled = busy || total === 0;
+  for (const e of failEntries) {
+    e.checkbox.disabled = busy;
+    e.retryBtn.disabled = busy;
+    e.deleteBtn.disabled = busy;
+  }
+  $('downloadBtn').disabled = busy;
+  $('toggleAddBtn').disabled = busy;
+  $('cancelAddBtn').disabled = busy;
+  $('queueAddBtn').disabled = busy;
+  for (const e of queueEntries) { e.downloadBtn.disabled = busy; e.deleteBtn.disabled = busy; }
+  updateClearUrlBtn();
+}
+
+// 待下载标题行圆形 +：展开/收起添加链接输入行。收起时清空队列链接框。
+function setAddPanel(open) {
+  $('addDownloadPanel').hidden = !open;
+  $('toggleAddBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (!open) { $('queueUrl').value = ''; updateClearUrlBtn(); }
+}
+
+// × 清除按钮：有内容时显示、空时隐藏。链接框忙碌中禁用，设置输入框不受下载忙碌影响。
+const CLEAR_INPUTS = [
+  ['url', 'clearUrlBtn'], ['queueUrl', 'clearQueueUrlBtn'],
+  ['baseUrl', 'clearBaseUrlBtn'], ['username', 'clearUsernameBtn'],
+  ['password', 'clearPasswordBtn'], ['fetchDir', 'clearFetchDirBtn'],
+  ['targetDir', 'clearTargetDirBtn'], ['tagrUrl', 'clearTagrUrlBtn'],
+];
+function updateClearUrlBtn() {
+  for (const [inputId, btnId] of CLEAR_INPUTS) {
+    const btn = $(btnId);
+    btn.hidden = !$(inputId).value;
+    btn.disabled = (inputId === 'url' || inputId === 'queueUrl') && isBusy();
+  }
+}
+
+function renderQueue() {
+  $('queueList').style.display = queueEntries.length ? 'block' : 'none';
+  queueEntries.forEach((e, i) => { e.numEl.textContent = (i + 1) + '.'; });
+  updateFailSelectAll();
+}
+
+// 把当前队列同步保存到插件 storage。串行排队保存，避免增删太快时
+// 后发的请求先到、把新状态覆盖回旧状态；等页面加载恢复完成再存，
+// 免得恢复前添加的新链接把 storage 里的旧队列冲掉。
+function persistQueue() {
+  queuePersistChain = queuePersistChain.then(async () => {
+    if (queueLoadPromise) await queueLoadPromise;
+    const r = await apiPost('/api/queue', { queue: queueEntries.map((e) => e.text) });
+    if (r && r.error) throw new Error(r.error);
+  }).catch(() => {
+    $('queueMsg').textContent = '待下载队列保存失败，刷新页面后可能消失';
+  });
+  return queuePersistChain;
+}
+
+// 页面加载时从 storage 恢复待下载队列。宿主桥刚打开可能未就绪，失败重试两次。
+// 恢复期间用户已添加的链接保留，恢复的排在前面、重复的跳过。
+// replace=true 用于右上角刷新：以 storage 为准整表重建，不合并页面旧队列。
+async function loadQueue(replace) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await apiGet('/api/queue');
+      if (r && r.error) throw new Error(r.error);
+      const restored = Array.isArray(r && r.queue) ? r.queue : [];
+      const existing = queueEntries.map((e) => e.text);
+      const merged = [];
+      for (const text of (replace ? restored : [...restored, ...existing])) {
+        const t = String(text || '').trim();
+        if (t && !merged.includes(t)) merged.push(t);
+      }
+      if (replace || merged.length !== existing.length || merged.some((t, i) => t !== existing[i])) {
+        queueEntries = [];
+        $('queueRows').innerHTML = '';
+        for (const t of merged) createQueueEntry(t);
+        renderQueue();
+        // 恢复期间有新增时把合并结果存回去，保持 storage 与页面一致
+        if (!replace && existing.length) persistQueue();
+      }
+      return true;
+    } catch (e) {
+      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 800));
+    }
+  }
+  return false;
+}
+
+// 添加一条链接到待下载队列：去重，可连续添加，添加后清空输入框并保持展开。
+function addQueueLink() {
+  if (isBusy()) return;
+  const text = $('queueUrl').value.trim();
+  if (!text) { $('queueMsg').textContent = '请粘贴汽水音乐分享链接'; return; }
+  if (queueEntries.some((e) => e.text === text)) {
+    $('queueMsg').textContent = '这条链接已在待下载队列里';
+    return;
+  }
+  if (queueEntries.length >= 200) {
+    $('queueMsg').textContent = '待下载队列最多 200 条，先下载或删除一些';
+    return;
+  }
+  $('queueMsg').textContent = '';
+  createQueueEntry(text);
+  $('queueUrl').value = '';
+  updateClearUrlBtn();
+  $('queueUrl').focus();
+  renderQueue();
+  persistQueue();
+}
+
+// 建一条队列行（添加与刷新恢复共用，不负责保存）
+function createQueueEntry(text) {
+  const entry = { text };
+  const row = document.createElement('div');
+  row.className = 'queue-row';
+  const numEl = document.createElement('span');
+  numEl.className = 'list-num';
+  const linkEl = document.createElement('span');
+  linkEl.className = 'queue-link';
+  linkEl.textContent = text.length > 80 ? text.slice(0, 80) + '…' : text;
+  linkEl.title = text;
+  const downloadBtn = document.createElement('button');
+  downloadBtn.className = 'queue-download-btn';
+  downloadBtn.textContent = '下载';
+  downloadBtn.onclick = () => downloadQueueEntry(entry);
+  const deleteBtn = document.createElement('button');
+  deleteBtn.className = 'queue-delete-btn';
+  deleteBtn.textContent = '删除';
+  deleteBtn.onclick = () => removeQueueEntry(entry);
+  row.appendChild(numEl);
+  row.appendChild(linkEl);
+  row.appendChild(downloadBtn);
+  row.appendChild(deleteBtn);
+  Object.assign(entry, { row, numEl, linkEl, downloadBtn, deleteBtn });
+  queueEntries.push(entry);
+  $('queueRows').appendChild(row);
+  return entry;
+}
+
+function removeQueueEntry(entry) {
+  queueEntries = queueEntries.filter((e) => e !== entry);
+  entry.row.remove();
+  if (!queueEntries.length) $('queueMsg').textContent = '';
+  renderQueue();
+  persistQueue();
+}
+
+// 队列行左侧「下载」：自动下载该条链接，成功从队列移除，失败进失败列表并移出队列。
+async function downloadQueueEntry(entry) {
+  if (isBusy()) return;
+  queueDownloading = true;
+  updateFailSelectAll();
+  await runDownload(entry.text, null, true);
+  removeQueueEntry(entry);
+  queueDownloading = false;
+  renderQueue();
+}
+
+function renderFailList() {
+  $('failList').style.display = failEntries.length ? 'block' : 'none';
+  failEntries.forEach((e, i) => { e.numEl.textContent = (i + 1) + '.'; });
+  updateFailSelectAll();
+}
+
+function addFailure(text, label) {
+  const existing = failEntries.find((e) => e.text === text);
+  if (existing) {
+    if (label && label !== existing.label) {
+      existing.label = label;
+      existing.linkEl.textContent = label.length > 80 ? label.slice(0, 80) + '…' : label;
+      existing.linkEl.title = text;
+    }
+    renderFailList();
+    return existing;
+  }
+  const entry = { text, label: label || text };
+  const row = document.createElement('div');
+  row.className = 'fail-row';
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.onchange = updateFailSelectAll;
+  const numEl = document.createElement('span');
+  numEl.className = 'list-num';
+  const linkEl = document.createElement('span');
+  linkEl.className = 'fail-link';
+  linkEl.textContent = entry.label.length > 80 ? entry.label.slice(0, 80) + '…' : entry.label;
+  linkEl.title = text;
+  const retryBtn = document.createElement('button');
+  retryBtn.className = 'secondary';
+  retryBtn.textContent = '重新下载';
+  retryBtn.onclick = () => runDownload(entry.text, entry);
+  const deleteBtn = document.createElement('button');
+  deleteBtn.className = 'secondary fail-delete-btn';
+  deleteBtn.textContent = '删除';
+  deleteBtn.onclick = () => removeFailure(entry);
+  row.appendChild(checkbox);
+  row.appendChild(numEl);
+  row.appendChild(linkEl);
+  row.appendChild(retryBtn);
+  row.appendChild(deleteBtn);
+  Object.assign(entry, { row, checkbox, numEl, linkEl, retryBtn, deleteBtn });
+  failEntries.push(entry);
+  $('failRows').appendChild(row);
+  renderFailList();
+  return entry;
+}
+
+// 移除一条失败记录；全部移除后失败列表与失败提示一起消失。链接框不动。
+// keepStatus=true 用于重试成功时保留成功提示。
+function removeFailure(entry, keepStatus) {
+  failEntries = failEntries.filter((e) => e !== entry);
+  entry.row.remove();
+  if (!failEntries.length) {
+    $('failMsg').textContent = '';
+    if (!keepStatus && $('status').className === 'error') setStatus('');
+  }
+  renderFailList();
+}
+
+function setProgress(pct) {
+  $('progressWrap').style.display = pct == null ? 'none' : 'block';
+  if (pct != null) $('progressBar').style.width = Math.max(0, Math.min(100, pct)) + '%';
+}
+
+// 整理进度：文案居中 + 全宽进度条（与下载进度条同款），按完成数/总数推进，结束隐藏
+function setOrganizeProgress(done, total, text) {
+  $('organizeProgressWrap').style.display = 'block';
+  $('organizeProgressText').textContent = text || '';
+  const pct = total > 0 ? (done / total) * 100 : 0;
+  $('organizeProgressBar').style.width = Math.max(0, Math.min(100, pct)) + '%';
+}
+function hideOrganizeProgress() {
+  $('organizeProgressWrap').style.display = 'none';
+  $('organizeProgressText').textContent = '';
+  $('organizeProgressBar').style.width = '0';
+}
+
+async function loadSettings() {
+  try {
+    const s = await apiGet('/api/settings');
+    $('baseUrl').value = s.baseUrl || '';
+    if (s.baseUrl) $('healthTip').textContent = s.baseUrl;
+    $('username').value = s.username || '';
+    $('password').value = s.password || '';
+    $('fetchDir').value = s.fetchDir || '';
+    $('targetDir').value = s.targetDir || '';
+    $('tagrUrl').value = s.tagrUrl || '';
+    if (s.tagrUrl) {
+      $('tagrLink').href = s.tagrUrl;
+      $('tagrLink').setAttribute('aria-label', '打开 Tagr：' + s.tagrUrl);
+      $('tagrLinkTip').textContent = s.tagrUrl;
+    }
+    updateDirLabels(s.fetchDir, s.targetDir);
+  } catch (e) { /* 页面刚打开时宿主桥可能未就绪，忽略 */ }
+  updateClearUrlBtn();
+  await checkHealth();
+}
+
+async function checkHealth() {
+  const el = $('health');
+  el.className = 'hint checking';
+  el.textContent = '检测后端服务中…';
+  try {
+    const h = await apiGet('/api/health');
+    if (h.ok) {
+      el.className = 'hint ok';
+      el.textContent = '后端服务正常 ✓';
+    } else {
+      el.className = 'hint error';
+      el.textContent = '后端服务不正常 ✗' + (h.error ? '：' + h.error : '');
+    }
+  } catch (e) {
+    el.className = 'hint error';
+    el.textContent = '后端服务不正常 ✗：状态检测失败';
+  }
+}
+
+$('health').onclick = checkHealth;
+
+// 刷新插件数据：右上角按钮，只重载插件内数据，不整页刷新
+// （宿主整页刷新会回首页）。依次重载设置回填+后端状态、待下载队列、整理列表，
+// 先停当前试听；下载/整理进行中不刷新，避免队列与列表状态被冲掉。
+async function refreshPluginData() {
+  if (refreshingPluginData) return;
+  stopPreview();
+  if (downloading || batchRetrying || queueDownloading || organizing) {
+    setStatus('下载或整理进行中，完成后再刷新', true);
+    return;
+  }
+  refreshingPluginData = true;
+  const btn = $('refreshPageBtn');
+  btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
+  updateFailSelectAll();
+  try {
+    await loadSettings(); // 设置回填，末尾重新检测后端状态
+    await queuePersistChain; // 先等队列保存落盘，再以 storage 为准重载
+    if (queueLoadPromise) await queueLoadPromise;
+    queueLoadPromise = loadQueue(true);
+    const queueOk = await queueLoadPromise;
+    if (!queueOk) $('queueMsg').textContent = '待下载队列刷新失败，保留当前列表';
+    await loadFetchFiles(); // 整理列表（内部也会停试听）
+  } finally {
+    refreshingPluginData = false;
+    btn.disabled = false;
+    btn.removeAttribute('aria-busy');
+    renderQueue();
+  }
+}
+$('refreshPageBtn').onclick = refreshPluginData;
+
+// 密码眼睛：点切换明文/隐藏，SVG 线条图标区分状态（眼睛 显示 / 带斜线 隐藏），深灰 currentColor 清晰可见。
+$('togglePasswordBtn').onclick = (e) => {
+  e.preventDefault();
+  const input = $('password');
+  const btn = $('togglePasswordBtn');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  btn.innerHTML = show ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><line x1="3" y1="3" x2="21" y2="21"/></svg>' : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  btn.title = show ? '隐藏密码' : '显示密码';
+  btn.setAttribute('aria-label', btn.title);
+  btn.setAttribute('aria-pressed', String(show));
+  input.focus();
+};
+
+$('saveBtn').onclick = async () => {
+  const body = {
+    baseUrl: $('baseUrl').value.trim(),
+    username: $('username').value.trim(),
+    password: $('password').value,
+    fetchDir: $('fetchDir').value.trim(),
+    targetDir: $('targetDir').value.trim(),
+    tagrUrl: $('tagrUrl').value.trim(),
+  };
+  let r;
+  try { r = await apiPost('/api/settings', body); } catch (e) { r = { error: e.message }; }
+  $('settingsMsg').textContent = r.error ? r.error : '已保存';
+  loadSettings();
+  loadFetchFiles();
+};
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 提交并等到下载完成：成功返回 files，失败抛 Error（label 为可显示的文件名）。
+async function submitAndWait(url) {
+  let r;
+  try { r = await apiPost('/api/submit', { url }); }
+  catch (e) { throw new Error('提交失败：' + e.message); }
+  if (r.error || !r.job_id) throw new Error(r.error || '提交失败');
+  const jobId = r.job_id;
+  for (;;) {
+    let data;
+    try {
+      data = await apiGet('/api/status?job_id=' + encodeURIComponent(jobId));
+    } catch (e) {
+      setStatus('查询状态失败，继续重试…', true);
+      await sleepMs(3000);
+      continue;
+    }
+    if (data.error && data.status !== 'error') throw new Error(data.error);
+    const files = data.files || [];
+    if (data.status === 'done') return files;
+    if (data.status === 'error') {
+      const err = new Error('下载失败：' + (data.error || '未知错误'));
+      if (files.length && files[0].name) err.label = files[0].name;
+      throw err;
+    }
+    setProgress(typeof data.progress === 'number' ? data.progress : 0);
+    // 后端状态中文化：pending=等待中，fetching=下载中；其它英文状态也不原样露出。
+    const statusText = {
+      pending: '等待中', queued: '等待中', waiting: '等待中',
+      fetching: '下载中', running: '下载中', downloading: '下载中',
+      processing: '下载中',
+    }[String(data.status || '').toLowerCase()] || '下载中';
+    setStatus(statusText + '…' +
+      (typeof data.progress === 'number' ? ' ' + data.progress + '%' : ''));
+    await sleepMs(2000);
+  }
+}
+
+// 下载一条链接（新下载或失败重试）。entry 为对应的失败记录（新下载传 null）。
+// 成功：完成提示、刷新整理列表、链接框里正是这条时清空、移除对应失败记录；
+// 失败：记入失败列表（累积、去重），链接框保留。
+async function runDownload(url, entry, fromQueue) {
+  if (downloading) return false;
+  downloading = true;
+  updateFailSelectAll();
+  setProgress(0);
+  setStatus('提交中…');
+  try {
+    const files = await submitAndWait(url);
+    setProgress(100);
+    // 蓝色进度条跟「下载完成」提示一起在 3 秒后消失；期间开始新下载会取消计时。
+    setStatus('下载完成', false, 3000, () => setProgress(null));
+    if (!fromQueue && $('url').value.trim() === url) { $('url').value = ''; updateClearUrlBtn(); }
+    const match = entry || failEntries.find((e) => e.text === url);
+    if (match) removeFailure(match, true);
+    loadFetchFiles();
+    return true;
+  } catch (e) {
+    setProgress(null);
+    setStatus(e.message, true);
+    addFailure(url, e.label || '');
+    return false;
+  } finally {
+    downloading = false;
+    renderFailList();
+  }
+}
+
+// 触发扫描后轮询宿主扫描进度，update(text, finalState) 负责把进度文字显示到对应区域；
+// finalState 为 'success' 表示扫描成功结束、'error' 表示出错/超时保留提示，中间进度不传。
+// 官方进度字段：status/scanned_files/total_files/discovered_files/imported_files/error。
+// 轮询 1 秒一次，最长 5 分钟；连续失败 5 次停止，不无限转。
+let scanWatchSeq = 0;
+async function watchScan(update) {
+  const seq = ++scanWatchSeq;
+  const deadline = Date.now() + 5 * 60 * 1000;
+  let failures = 0;
+  let idlePolls = 0;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  while (Date.now() < deadline) {
+    if (seq !== scanWatchSeq) return; // 已有新的扫描在看，旧轮询停掉
+    let p;
+    try {
+      p = await apiGet('/api/scan-progress');
+      // 宿主进度本身带 error 字段（扫描出错），与查询失败的 error 区分：
+      // 有 status 说明是进度数据，交给下面处理；没 status 才是查询失败
+      if (p.error && !p.status) throw new Error(p.error);
+      failures = 0;
+    } catch (e) {
+      if (++failures >= 5) {
+        update('扫描进度查询失败，请稍后在曲库里查看', 'error');
+        return;
+      }
+      await sleep(1000);
+      continue;
+    }
+    const status = String(p.status || '').toLowerCase();
+    const imported = typeof p.imported_files === 'number' ? p.imported_files : 0;
+    if (p.error || status === 'error' || status === 'failed' || status === 'cancelled') {
+      update('扫描出错' + (p.error ? '：' + p.error : '') + '，请手动在 Songloft 里扫描曲库', 'error');
+      return;
+    }
+    if (status === 'completed' || status === 'done' || status === 'finished' || status === 'success') {
+      update('扫描完成，新增 ' + imported + ' 首', 'success');
+      return;
+    }
+    if (status === 'idle' || status === '') {
+      // 刚触发时可能还没切到运行状态，也可能已快速扫完回到 idle；
+      // 连续几次都是 idle 就按完成处理
+      if (++idlePolls >= 3) {
+        update('扫描完成，新增 ' + imported + ' 首', 'success');
+        return;
+      }
+    } else {
+      idlePolls = 0;
+      const scanned = typeof p.scanned_files === 'number' ? p.scanned_files : 0;
+      const total = typeof p.total_files === 'number' ? p.total_files : 0;
+      const discovered = typeof p.discovered_files === 'number' ? p.discovered_files : 0;
+      update('扫描中… ' +
+        (total > 0 ? '已扫 ' + scanned + '/' + total : '已发现 ' + discovered + ' 个文件') +
+        '，新增 ' + imported + ' 首');
+    }
+    await sleep(1000);
+  }
+  update('扫描还在进行，请稍后在曲库里查看', 'error');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+async function startDownload() {
+  if (isBusy()) return; // 下载/批量重试/队列下载进行中不重复触发
+  const url = $('url').value.trim();
+  if (!url) { setStatus('请粘贴汽水音乐分享链接', true); return; }
+  await runDownload(url, null);
+}
+
+$('downloadBtn').onclick = startDownload;
+
+// 待下载圆形 + 展开添加链接输入行并聚焦；取消收起并清空。忙碌中禁用（见 updateFailSelectAll）。
+$('toggleAddBtn').onclick = () => {
+  if (isBusy()) return;
+  const open = $('addDownloadPanel').hidden;
+  setAddPanel(open);
+  if (open) $('queueUrl').focus();
+};
+$('cancelAddBtn').onclick = () => {
+  if (isBusy()) return;
+  setAddPanel(false);
+};
+$('queueAddBtn').onclick = addQueueLink;
+$('queueUrl').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  addQueueLink();
+});
+
+
+for (const [inputId, btnId] of CLEAR_INPUTS) {
+  $(inputId).addEventListener('input', updateClearUrlBtn);
+  $(btnId).onclick = (e) => {
+    e.preventDefault();
+    if ((inputId === 'url' || inputId === 'queueUrl') && isBusy()) return;
+    $(inputId).value = '';
+    updateClearUrlBtn();
+    $(inputId).focus();
+  };
+}
+updateClearUrlBtn();
+
+// 链接输入框按回车 = 点「下载」；中文输入法组合输入期间的回车（选词确认）不触发。
+$('url').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  startDownload();
+});
+
+$('failSelectAll').onchange = () => {
+  const checked = $('failSelectAll').checked;
+  for (const e of failEntries) e.checkbox.checked = checked;
+  updateFailSelectAll();
+};
+
+$('batchDeleteBtn').onclick = () => {
+  const selected = failEntries.filter((e) => e.checkbox.checked);
+  if (!selected.length) {
+    $('failMsg').textContent = '先勾选要删除的失败记录（可单选或全选）';
+    return;
+  }
+  $('failMsg').textContent = '';
+  for (const e of selected) removeFailure(e);
+};
+
+$('batchRetryBtn').onclick = async () => {
+  if (isBusy()) return;
+  const selected = failEntries.filter((e) => e.checkbox.checked);
+  if (!selected.length) {
+    $('failMsg').textContent = '先勾选要重新下载的失败记录（可单选或全选）';
+    return;
+  }
+  $('failMsg').textContent = '';
+  batchRetrying = true;
+  updateFailSelectAll();
+  let ok = 0;
+  let failed = 0;
+  // 逐条串行重试，避免同时打爆汽水服务；成功的行移除，仍失败的保留
+  for (const e of selected) {
+    if (await runDownload(e.text, e)) ok++; else failed++;
+  }
+  batchRetrying = false;
+  renderFailList();
+  setProgress(null); // 汇总提示接替「下载完成」，进度条一并收起
+  if (failed) {
+    setStatus('批量重新下载完成：成功 ' + ok + ' 条，仍失败 ' + failed + ' 条（保留在列表，可再重试）', true);
+  } else {
+    setStatus('批量重新下载完成：成功 ' + ok + ' 条，到下方整理');
+  }
+};
+
+function updateDirLabels(fetchDir, targetDir) {
+  if (typeof fetchDir === 'string') $('fetchDirLabel').textContent = '/app/music' + (fetchDir ? '/' + fetchDir : '');
+  if (typeof targetDir === 'string') $('targetDirLabel').textContent = '/app/music' + (targetDir ? '/' + targetDir : '');
+}
+
+let fetchEntries = [];
+let organizing = false;
+
+function updateSelectAll() {
+  const total = fetchEntries.length;
+  const checked = fetchEntries.filter((e) => e.checkbox.checked).length;
+  const box = $('selectAll');
+  box.checked = total > 0 && checked === total;
+  box.indeterminate = checked > 0 && checked < total;
+  box.disabled = organizing || total === 0;
+  $('organizeSelectedBtn').disabled = organizing;
+  $('deleteSelectedBtn').disabled = organizing;
+  for (const e of fetchEntries) if (e.deleteBtn) e.deleteBtn.disabled = organizing;
+}
+
+// 试听片段徽章：复用下载区说明的金色 VIP、绿色限免 SVG，略缩小贴合右侧小字；
+// 每行渐变 id 唯一，避免多行同 id 冲突
+let trialBadgeSeq = 0;
+function trialBadgesHtml() {
+  const n = ++trialBadgeSeq;
+  return '<svg class="vip-badge" width="26" height="13" viewBox="0 0 30 15" role="img" aria-label="VIP"><title>VIP</title><defs><linearGradient id="vipGold' + n + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7b733"/><stop offset="1" stop-color="#e8760a"/></linearGradient></defs><rect width="30" height="15" rx="3.5" fill="url(#vipGold' + n + ')"/><text x="15" y="11" text-anchor="middle" font-size="8.5" font-weight="700" letter-spacing="0.5" fill="#fff">VIP</text></svg>'
+    + '<svg class="vip-badge" width="26" height="13" viewBox="0 0 30 15" role="img" aria-label="限免"><title>限免</title><defs><linearGradient id="freeGreen' + n + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34c759"/><stop offset="1" stop-color="#128a43"/></linearGradient></defs><rect width="30" height="15" rx="3.5" fill="url(#freeGreen' + n + ')"/><text x="15" y="11" text-anchor="middle" font-size="9" font-weight="700" letter-spacing="1" fill="#fff">限免</text></svg>';
+}
+
+// 右侧小字：时长 · 码率 · 大小，如「03:45 · 320kbps · 8.2MB」，缺哪项就不显示哪项；
+// 每项悬停气泡说明（音乐时长/音乐码率/文件大小）；
+// 时长 ≤65 秒是试听片段，时长前面加 VIP+限免徽章
+function renderFileMeta(el, f) {
+  const badges = (f.durationSec && f.durationSec <= 65) ? trialBadgesHtml() : '';
+  const parts = [];
+  if (f.durationSec) {
+    const h = Math.floor(f.durationSec / 3600);
+    const m = String(Math.floor((f.durationSec % 3600) / 60)).padStart(2, '0');
+    const sec = String(f.durationSec % 60).padStart(2, '0');
+    parts.push({ text: h > 0 ? h + ':' + m + ':' + sec : m + ':' + sec, tip: '音乐时长' });
+  }
+  if (f.bitrate) parts.push({ text: f.bitrate + 'kbps', tip: '音乐码率' });
+  if (f.size) {
+    parts.push({
+      text: f.size >= 1048576
+        ? (f.size / 1048576).toFixed(1) + 'MB'
+        : Math.max(1, Math.round(f.size / 1024)) + 'KB',
+      tip: '文件大小',
+    });
+  }
+  el.innerHTML = badges + parts.map((p) =>
+    '<span class="meta-item" aria-label="' + p.tip + ' ' + p.text + '"><span>' + p.text +
+    '</span><span class="meta-tip">' + p.tip + '</span></span>',
+  ).join('<span>·</span>');
+}
+
+// 列表先渲染，缺码率/时长的后台逐个补（同时最多 2 个，不阻塞刷新）；
+// 后端有缓存，之后刷新直接带出。补不到（超 10MB 等）就只显示大小。
+let metaQueue = [];
+let metaRunning = 0;
+function queueFileMeta() {
+  metaQueue = fetchEntries.filter((e) => !e.file.bitrate && e.file.size);
+  pumpFileMeta();
+}
+async function pumpFileMeta() {
+  // 整理期间暂停后台补齐，避免和整理抢宿主插件调用；整理完再恢复
+  while (!organizing && metaRunning < 2 && metaQueue.length) {
+    const e = metaQueue.shift();
+    if (!fetchEntries.includes(e)) continue;
+    metaRunning++;
+    (async () => {
+      try {
+        const r = await apiGet('/api/fetch-bitrate?file=' + encodeURIComponent(e.file.name));
+        if (r && r.bitrate) {
+          e.file.bitrate = r.bitrate;
+          if (r.durationSec) e.file.durationSec = r.durationSec;
+          renderFileMeta(e.metaEl, e.file);
+        }
+      } catch { /* 补不到不报错 */ }
+      metaRunning--;
+      pumpFileMeta();
+    })();
+  }
+}
+
+async function loadFetchFiles() {
+  if (organizing) return;
+  stopPreview(); // 列表要重渲染，先停试听，避免按钮状态对不上
+  setFetchMsg('加载中…');
+  let r;
+  try { r = await apiGet('/api/fetch-files'); } catch (e) { r = { error: e.message }; }
+  const list = $('fetchList');
+  list.innerHTML = '';
+  fetchEntries = [];
+  if (r.error) {
+    setFetchMsg(r.error);
+    updateDirLabels(r.fetchDir, r.targetDir);
+    updateSelectAll();
+    return;
+  }
+  updateDirLabels(r.fetchDir, r.targetDir);
+  const files = r.files || [];
+  setFetchMsg(files.length ? ('共 ' + files.length + ' 首待整理') : '');
+  files.forEach((f, i) => list.appendChild(fileCard(f, i)));
+  updateSelectAll();
+  queueFileMeta();
+}
+
+function renumberFetchList() {
+  fetchEntries.forEach((e, i) => { e.numEl.textContent = (i + 1) + '.'; });
+}
+
+// 复制原分享链接：优先 Clipboard API，http 内网等非安全上下文用 textarea 兜底
+async function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* 走兜底 */ }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+// 文件名悬停封面：悬停时才请求后端单首封面，拿到后缓存（同文件不重复请求）；
+// 无封面/超 10MB 时气泡只显示文件名全文
+const coverCache = new Map();
+function loadCoverTip(f, tipEl) {
+  const key = f.name + '|' + (f.size || 0);
+  const show = (cover) => {
+    tipEl.innerHTML = '';
+    if (cover) {
+      const img = document.createElement('img');
+      img.src = cover;
+      img.alt = '封面';
+      tipEl.appendChild(img);
+    }
+    const text = document.createElement('div');
+    text.textContent = f.name;
+    tipEl.appendChild(text);
+  };
+  if (coverCache.has(key)) { show(coverCache.get(key)); return; }
+  coverCache.set(key, null); // 先占位防重复请求，拿到后覆盖
+  apiGet('/api/fetch-cover?file=' + encodeURIComponent(f.name))
+    .then((r) => {
+      const cover = (r && r.cover) || null;
+      coverCache.set(key, cover);
+      show(cover);
+    })
+    .catch(() => { /* 拿不到封面只显示文件名 */ });
+}
+
+// 整理行试听：后端 /api/fetch-play-url 拿宿主 getFileUrl 地址，前端 <audio> 直接播。
+// 全局一个 Audio，同一时间只播一首；切歌停旧的，再点当前歌暂停/继续。
+// 播放时按钮上方弹出进度气泡：进度条可拖动 seek，显示当前时间/总时长，实时更新；
+// 拖动期间 timeupdate 不回写进度条，避免和手拖打架，松手（change）才真正 seek。
+// 气泡右上角小 × 只关气泡、不停播；再点播放/暂停时气泡重新出现。
+let previewAudio = null;
+let previewBtn = null;
+let previewName = '';
+let previewSeq = 0;
+let previewWrap = null;
+let previewRange = null;
+let previewTimeEl = null;
+let previewDurationHint = 0;
+let previewScrubbing = false;
+let previewBubbleDismissed = false; // 点小 × 后只藏气泡，播放继续
+let previewMetadataReady = false; // 新歌元数据就绪前用列表时长兜底，不显示上一首的进度
+function fmtPreviewTime(sec) {
+  if (!isFinite(sec) || sec == null || sec < 0) return '--:--';
+  sec = Math.floor(sec);
+  const h = Math.floor(sec / 3600);
+  const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return h > 0 ? h + ':' + m + ':' + s : m + ':' + s;
+}
+function previewDuration() {
+  if (previewMetadataReady && previewAudio && isFinite(previewAudio.duration) && previewAudio.duration > 0) {
+    return previewAudio.duration;
+  }
+  return previewDurationHint || 0;
+}
+function updatePreviewBubble() {
+  if (!previewRange || !previewTimeEl) return;
+  const dur = previewDuration();
+  previewRange.max = dur > 0 ? String(dur) : '0';
+  const cur = previewScrubbing
+    ? parseFloat(previewRange.value) || 0
+    : (previewMetadataReady && previewAudio ? previewAudio.currentTime || 0 : 0);
+  if (!previewScrubbing) previewRange.value = String(cur);
+  previewTimeEl.textContent = fmtPreviewTime(cur) + ' / ' + fmtPreviewTime(dur > 0 ? dur : null);
+}
+function showPreviewBubble(controls, durationHint) {
+  if (previewWrap && (!controls || previewWrap !== controls.wrap)) {
+    previewWrap.classList.remove('active');
+  }
+  previewWrap = controls ? controls.wrap : null;
+  previewRange = controls ? controls.range : null;
+  previewTimeEl = controls ? controls.time : null;
+  previewDurationHint = durationHint || 0;
+  previewScrubbing = false;
+  previewBubbleDismissed = false;
+  previewMetadataReady = false;
+  if (previewWrap) previewWrap.classList.add('active');
+  if (previewRange) previewRange.value = '0';
+  updatePreviewBubble();
+}
+function hidePreviewBubble() {
+  if (previewWrap) previewWrap.classList.remove('active');
+  previewWrap = null;
+  previewRange = null;
+  previewTimeEl = null;
+  previewDurationHint = 0;
+  previewScrubbing = false;
+  previewBubbleDismissed = false;
+  previewMetadataReady = false;
+}
+// 点气泡右上角小 ×：只藏气泡，不停播、不清进度；再点播放/暂停时重新出现
+function dismissPreviewBubble(wrap) {
+  if (!wrap || previewWrap !== wrap) return;
+  previewBubbleDismissed = true;
+  previewScrubbing = false;
+  wrap.classList.remove('active');
+}
+function reopenPreviewBubble(controls, durationHint) {
+  if (!controls) return;
+  if (previewWrap && previewWrap !== controls.wrap) previewWrap.classList.remove('active');
+  previewWrap = controls.wrap;
+  previewRange = controls.range;
+  previewTimeEl = controls.time;
+  if (!previewDurationHint) previewDurationHint = durationHint || 0;
+  previewBubbleDismissed = false;
+  previewWrap.classList.add('active');
+  updatePreviewBubble();
+}
+// 拖动松手后真正 seek；暂停状态下拖动保持暂停，播放中拖动继续播放
+function commitPreviewSeek(value) {
+  previewScrubbing = false;
+  if (previewAudio && previewAudio.src && isFinite(value)) {
+    try { previewAudio.currentTime = Math.max(0, value); } catch (e) { /* 元数据未就绪时忽略 */ }
+  }
+  updatePreviewBubble();
+}
+function resetPreviewBtn() {
+  if (previewBtn) {
+    previewBtn.textContent = '▶ 播放';
+    previewBtn.classList.remove('playing');
+    previewBtn.setAttribute('aria-label', '试听 ' + previewName);
+    previewBtn.title = '试听';
+  }
+}
+function stopPreview() {
+  previewSeq++;
+  if (previewAudio) {
+    previewAudio.pause();
+    previewAudio.removeAttribute('src');
+    previewAudio.load();
+  }
+  resetPreviewBtn();
+  hidePreviewBubble();
+  previewBtn = null;
+  previewName = '';
+}
+async function togglePreview(f, btn, controls) {
+  if (previewName === f.name && previewAudio && previewAudio.src) {
+    reopenPreviewBubble(controls, f.durationSec || 0);
+    if (previewAudio.paused) {
+      try {
+        await previewAudio.play();
+        btn.textContent = '⏸ 暂停';
+        btn.classList.add('playing');
+        btn.title = '暂停';
+      } catch (e) {
+        setFetchMsg('试听失败：' + e.message);
+        stopPreview();
+        return;
+      }
+    } else {
+      previewAudio.pause();
+      btn.textContent = '▶ 播放';
+      btn.classList.remove('playing');
+      btn.title = '继续试听';
+    }
+    updatePreviewBubble();
+    return;
+  }
+  stopPreview();
+  const seq = ++previewSeq;
+  previewBtn = btn;
+  previewName = f.name;
+  showPreviewBubble(controls, f.durationSec || 0);
+  btn.textContent = '…';
+  btn.title = '加载中…';
+  let r;
+  try { r = await apiGet('/api/fetch-play-url?file=' + encodeURIComponent(f.name)); }
+  catch (e) { r = { error: e.message }; }
+  if (seq !== previewSeq) return; // 已切歌/停掉，旧请求作废
+  if (!r || r.error || !r.url) {
+    setFetchMsg('试听失败：' + ((r && r.error) || '拿不到试听地址'));
+    stopPreview();
+    return;
+  }
+  if (!previewAudio) {
+    previewAudio = new Audio();
+    previewAudio.preload = 'auto';
+    previewAudio.addEventListener('timeupdate', updatePreviewBubble);
+    previewAudio.addEventListener('loadedmetadata', () => {
+      previewMetadataReady = true;
+      updatePreviewBubble();
+    });
+    previewAudio.addEventListener('durationchange', updatePreviewBubble);
+    previewAudio.addEventListener('seeked', updatePreviewBubble);
+    previewAudio.addEventListener('ended', () => stopPreview());
+    previewAudio.addEventListener('error', () => {
+      if (previewName) setFetchMsg('试听失败：音频加载出错');
+      stopPreview();
+    });
+  }
+  previewAudio.src = r.url;
+  updatePreviewBubble();
+  try {
+    await previewAudio.play();
+    if (seq !== previewSeq) return;
+    btn.textContent = '⏸ 暂停';
+    btn.classList.add('playing');
+    btn.title = '暂停';
+    btn.setAttribute('aria-label', '暂停试听 ' + f.name);
+    updatePreviewBubble();
+  } catch (e) {
+    if (seq !== previewSeq) return;
+    setFetchMsg('试听失败：' + e.message);
+    stopPreview();
+  }
+}
+
+function fileCard(f, index) {
+  const card = document.createElement('div');
+  card.className = 'file-card';
+  const nameRow = document.createElement('label');
+  nameRow.className = 'fname-row';
+  const numEl = document.createElement('span');
+  numEl.className = 'list-num';
+  numEl.textContent = (index + 1) + '.';
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.onchange = updateSelectAll;
+  const name = document.createElement('span');
+  name.className = 'fname';
+  name.textContent = f.name;
+  // 文件名悬停半透明气泡：文件名全文 + 封面（悬停才请求后端，无封面只显示文件名）
+  const nameWrap = document.createElement('span');
+  nameWrap.className = 'fname-wrap';
+  const nameTip = document.createElement('span');
+  nameTip.className = 'fname-tip';
+  nameTip.textContent = f.name;
+  nameWrap.appendChild(name);
+  nameWrap.appendChild(nameTip);
+  nameWrap.addEventListener('mouseenter', () => loadCoverTip(f, nameTip));
+  const meta = document.createElement('span');
+  meta.className = 'fmeta';
+  renderFileMeta(meta, f);
+  nameRow.appendChild(numEl);
+  nameRow.appendChild(checkbox);
+  nameRow.appendChild(nameWrap);
+  nameRow.appendChild(meta);
+  // 试听按钮：时长/码率/大小之后、复制链接之前，每行都有
+  const playBtn = document.createElement('button');
+  playBtn.type = 'button';
+  playBtn.className = 'play-btn';
+  playBtn.textContent = '▶ 播放';
+  playBtn.title = '试听';
+  playBtn.setAttribute('aria-label', '试听 ' + f.name);
+  // 进度气泡：播放按钮上方弹出，进度条可拖动，右侧显示当前/总时长
+  const playWrap = document.createElement('span');
+  playWrap.className = 'play-wrap';
+  const playBubble = document.createElement('span');
+  playBubble.className = 'play-bubble';
+  const playBubbleRow = document.createElement('span');
+  playBubbleRow.className = 'play-bubble-row';
+  const playRange = document.createElement('input');
+  playRange.type = 'range';
+  playRange.className = 'play-range';
+  playRange.min = '0';
+  playRange.max = '0';
+  playRange.step = '0.1';
+  playRange.value = '0';
+  playRange.setAttribute('aria-label', '试听进度 ' + f.name);
+  const playTime = document.createElement('span');
+  playTime.className = 'play-time';
+  playTime.textContent = '00:00 / --:--';
+  playBubbleRow.appendChild(playRange);
+  playBubbleRow.appendChild(playTime);
+  playBubble.appendChild(playBubbleRow);
+  const playBubbleClose = document.createElement('button');
+  playBubbleClose.type = 'button';
+  playBubbleClose.className = 'play-bubble-close';
+  playBubbleClose.textContent = '×';
+  playBubbleClose.title = '关闭进度气泡（不停播）';
+  playBubbleClose.setAttribute('aria-label', '关闭试听进度气泡');
+  playBubbleClose.onclick = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    dismissPreviewBubble(playWrap);
+  };
+  playBubble.appendChild(playBubbleClose);
+  // 气泡内操作不触发行勾选；拖动时只更新时间显示，松手才 seek
+  playBubble.addEventListener('click', (ev) => ev.stopPropagation());
+  playRange.addEventListener('pointerdown', (ev) => {
+    ev.stopPropagation();
+    if (previewRange === playRange) previewScrubbing = true;
+  });
+  playRange.addEventListener('input', () => {
+    if (previewRange !== playRange) return;
+    previewScrubbing = true;
+    updatePreviewBubble();
+  });
+  playRange.addEventListener('change', () => {
+    if (previewRange !== playRange) return;
+    commitPreviewSeek(parseFloat(playRange.value) || 0);
+  });
+  const finishScrub = () => {
+    // 值没变时 change 可能不触发，兜底提交并解除拖动态
+    setTimeout(() => {
+      if (previewRange === playRange && previewScrubbing) {
+        commitPreviewSeek(parseFloat(playRange.value) || 0);
+      }
+    }, 0);
+  };
+  playRange.addEventListener('pointerup', finishScrub);
+  playRange.addEventListener('pointercancel', finishScrub);
+  playRange.addEventListener('blur', finishScrub);
+  playBtn.onclick = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    togglePreview(f, playBtn, { wrap: playWrap, range: playRange, time: playTime });
+  };
+  playWrap.appendChild(playBtn);
+  playWrap.appendChild(playBubble);
+  nameRow.appendChild(playWrap);
+  // 原分享链接复制按钮：右侧时长/码率/大小之后；没有记录的旧文件不显示
+  if (f.sourceUrl) {
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'copy-link-btn';
+    copyBtn.textContent = '复制链接';
+    copyBtn.setAttribute('aria-label', '复制原分享链接：' + f.sourceUrl);
+    copyBtn.onclick = async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const ok = await copyText(f.sourceUrl);
+      copyBtn.textContent = ok ? '已复制 ✓' : '复制失败';
+      setTimeout(() => { copyBtn.textContent = '复制链接'; }, 1500);
+    };
+    const copyWrap = document.createElement('span');
+    copyWrap.className = 'copy-link-wrap';
+    const tip = document.createElement('span');
+    tip.className = 'copy-link-tip';
+    tip.textContent = f.sourceUrl;
+    copyWrap.appendChild(copyBtn);
+    copyWrap.appendChild(tip);
+    nameRow.appendChild(copyWrap);
+  }
+  // 单独删除按钮：复制链接右侧（无复制链接记录的旧文件也显示），红色
+  const deleteBtn = document.createElement('button');
+  deleteBtn.type = 'button';
+  deleteBtn.className = 'file-delete-btn';
+  deleteBtn.textContent = '删除';
+  deleteBtn.title = '删除这首';
+  deleteBtn.setAttribute('aria-label', '删除 ' + f.name);
+  deleteBtn.onclick = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const entry = fetchEntries.find((x) => x.file.name === f.name);
+    if (entry) deleteFetchEntries([entry], '确定删除这首？\n\n' + f.name + '\n\n删除后无法恢复。');
+  };
+  nameRow.appendChild(deleteBtn);
+  card.appendChild(nameRow);
+  if (f.error) {
+    const err = document.createElement('div');
+    err.className = 'file-msg error';
+    err.textContent = f.error;
+    card.appendChild(err);
+  }
+  const fields = document.createElement('div');
+  fields.className = 'fields';
+  const inputs = {};
+  for (const [key, label] of [['title', '标题'], ['album', '唱片集'], ['publisher', '发行商']]) {
+    const lab = document.createElement('label');
+    lab.textContent = label;
+    const input = document.createElement('input');
+    input.value = f[key] || '';
+    lab.appendChild(input);
+    fields.appendChild(lab);
+    inputs[key] = input;
+  }
+  const customWrap = document.createElement('div');
+  customWrap.className = 'custom-fields';
+  const customTags = [];
+  const addBtn = document.createElement('button');
+  addBtn.type = 'button';
+  addBtn.className = 'add-tag-btn';
+  addBtn.textContent = '+标签';
+  addBtn.title = '添加自定义标签';
+  addBtn.onclick = () => addCustomField(customWrap, customTags);
+  fields.appendChild(addBtn);
+  const msg = document.createElement('div');
+  msg.className = 'file-msg';
+  card.appendChild(fields);
+  card.appendChild(customWrap);
+  card.appendChild(msg);
+  fetchEntries.push({ file: f, card, checkbox, inputs, customTags, msg, numEl, metaEl: meta, deleteBtn });
+  return card;
+}
+
+const CUSTOM_TAG_OPTIONS = ['年', '流派', '备注', '作曲', '作词', '音轨号', '副标题', '唱片集艺术家', '版权', '语言', 'BPM', '碟号'];
+
+function addCustomField(wrap, customTags) {
+  const row = document.createElement('div');
+  row.className = 'custom-field';
+  const select = document.createElement('select');
+  for (const name of CUSTOM_TAG_OPTIONS) {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    select.appendChild(opt);
+  }
+  const customOpt = document.createElement('option');
+  customOpt.value = '__custom';
+  customOpt.textContent = '自定义…';
+  select.appendChild(customOpt);
+  const nameInput = document.createElement('input');
+  nameInput.className = 'tag-name';
+  nameInput.placeholder = '标签名';
+  const valueInput = document.createElement('input');
+  valueInput.className = 'tag-value';
+  valueInput.placeholder = '值';
+  const removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
+  removeBtn.className = 'remove-tag-btn';
+  removeBtn.textContent = '×';
+  removeBtn.title = '删除这个标签';
+  const entry = { select, nameInput, valueInput, row };
+  select.onchange = () => {
+    nameInput.style.display = select.value === '__custom' ? 'block' : 'none';
+    if (select.value === '__custom') nameInput.focus();
+  };
+  removeBtn.onclick = () => {
+    row.remove();
+    const i = customTags.indexOf(entry);
+    if (i >= 0) customTags.splice(i, 1);
+  };
+  row.appendChild(select);
+  row.appendChild(nameInput);
+  row.appendChild(valueInput);
+  row.appendChild(removeBtn);
+  wrap.appendChild(row);
+  customTags.push(entry);
+  valueInput.focus();
+}
+
+function collectCustomTags(customTags) {
+  const out = [];
+  for (const t of customTags || []) {
+    const name = t.select.value === '__custom' ? t.nameInput.value.trim() : t.select.value;
+    const value = t.valueInput.value.trim();
+    if (name && value) out.push({ name, value });
+  }
+  return out;
+}
+
+$('selectAll').onchange = () => {
+  const checked = $('selectAll').checked;
+  for (const e of fetchEntries) e.checkbox.checked = checked;
+  updateSelectAll();
+};
+
+
+// 单首整理：宿主调用失败（plugin call failed/超时/网络）自动重试一次再报错；
+// 业务错误（如超 10MB）重试也没用，直接报。错误文案保留原始错误便于定位。
+function isRetryableOrganizeError(msg) {
+  return /plugin call failed|timeout|timed out|network|failed to fetch/i.test(msg || '');
+}
+async function organizeOne(e) {
+  const payload = {
+    file: e.file.name,
+    title: e.inputs.title.value,
+    artist: '',
+    album: e.inputs.album.value,
+    publisher: e.inputs.publisher.value,
+    customTags: collectCustomTags(e.customTags),
+    scan: false,
+  };
+  let lastError = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await apiPost('/api/organize', payload);
+      if (!r.error) return r;
+      lastError = r.error;
+    } catch (err) {
+      lastError = err.message;
+    }
+    if (attempt === 0 && isRetryableOrganizeError(lastError)) {
+      e.msg.textContent = '处理中…（' + lastError + '，自动重试一次）';
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      continue;
+    }
+    break;
+  }
+  return { error: lastError };
+}
+
+$('organizeSelectedBtn').onclick = async () => {
+  if (organizing || refreshingPluginData) return;
+  const selected = fetchEntries.filter((e) => e.checkbox.checked);
+  if (!selected.length) {
+    setFetchMsg('先勾选要整理的歌（可单选或全选）');
+    return;
+  }
+  stopPreview(); // 整理会移动文件，先停试听
+  organizing = true;
+  $('refreshFetchBtn').disabled = true;
+  updateSelectAll();
+  let ok = 0;
+  let skipped = 0;
+  let latestScanReadyAt = 0; // 宿主 writeAudioTags 返回，扫描前等到最晚时刻
+  let failed = 0;
+  let done = 0;
+  // 串行整理：宿主插件是串行 Actor，并行调用只会在宿主排队，
+  // 4 首整文件 base64 读写排队会把后面的调用压到 plugin call failed；
+  // 串行逐首处理不慢（宿主本来就一首一首跑），进度逐首更新。
+  const CONCURRENCY = 1;
+  let next = 0;
+  async function worker() {
+    while (next < selected.length) {
+      const e = selected[next++];
+      e.checkbox.disabled = true;
+      e.msg.className = 'file-msg';
+      e.msg.textContent = '处理中…';
+      setOrganizeProgress(done, selected.length,
+        '正在整理 ' + (done + 1) + '/' + selected.length + '：' + e.file.name);
+      const r = await organizeOne(e);
+      done++;
+      setOrganizeProgress(done, selected.length,
+        '正在整理 ' + done + '/' + selected.length + '…');
+      if (r.error) {
+        failed++;
+        e.msg.className = 'file-msg error';
+        e.msg.textContent = r.error;
+        e.checkbox.disabled = false;
+      } else if (r.skipped) {
+        // 目标重名跳过：不移动，fetch 原文件保留，行留在列表里
+        skipped++;
+        e.msg.textContent = r.message || '已跳过（重名）：目标目录已有同名文件，未移动';
+        e.checkbox.disabled = false;
+      } else {
+        ok++;
+        const readyAt = r.scanReadyAt ? Date.parse(r.scanReadyAt) : NaN;
+        if (!Number.isNaN(readyAt)) latestScanReadyAt = Math.max(latestScanReadyAt, readyAt);
+        e.msg.textContent = (r.message || '已移动到 ' + r.movedTo) + (r.warning ? '\n' + r.warning : '');
+        if (r.retained) {
+          // 目标已发布但 fetch 原文件保留：行留在列表里，用户可批量删除
+          e.checkbox.disabled = false;
+        } else {
+          e.card.remove();
+          fetchEntries = fetchEntries.filter((x) => x !== e);
+          renumberFetchList();
+        }
+      }
+    }
+  }
+  setFetchMsg('');
+  setOrganizeProgress(0, selected.length, '正在整理 0/' + selected.length + '…');
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, selected.length) }, () => worker()),
+  );
+  let scanNote = '';
+  let scanTriggered = false;
+  if (ok > 0) {
+    // 宿主刚改的文件扫描器会跳过（最近 10 秒），等到最晚 scanReadyAt 再扫
+    const waitMs = latestScanReadyAt - Date.now();
+    if (waitMs > 0) {
+      setOrganizeProgress(selected.length, selected.length, '整理完成，等待扫描就绪…');
+      await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 15000)));
+    }
+    let r;
+    try { r = await apiPost('/api/scan', {}); } catch (err) { r = { error: '触发扫描失败：' + err.message }; }
+    if (r.error) {
+      scanNote = '，' + r.error + '，请手动在 Songloft 里扫描曲库';
+    } else {
+      scanTriggered = true;
+      scanNote = '，扫描中…';
+    }
+  }
+  organizing = false;
+  hideOrganizeProgress();
+  $('refreshFetchBtn').disabled = false;
+  updateSelectAll();
+  queueFileMeta();
+  const baseMsg =
+    '整理完成：成功 ' + ok + ' 首' +
+    (skipped ? '，跳过 ' + skipped + ' 首（重名，保留在列表）' : '') +
+    (failed ? '，失败 ' + failed + ' 首（保留在列表，可改完重试）' : '');
+  const tailMsg = fetchEntries.length ? '；还剩 ' + fetchEntries.length + ' 首待整理' : '';
+  // 整理完成汇总居中显示；全部成功且扫描完成才 3 秒自动消失（与下载完成一致），
+  // 有失败/跳过或扫描出错时保留提示，方便看清处理。扫描中不计时，新提示取消旧计时。
+  const organizeClean = failed === 0 && skipped === 0;
+  setFetchMsg(baseMsg + scanNote + tailMsg, 0, true);
+  if (scanTriggered) {
+    watchScan((text, finalState) => {
+      setFetchMsg(baseMsg + '，' + text + tailMsg,
+        finalState === 'success' && organizeClean ? 3000 : 0, true);
+    });
+  }
+};
+
+// 删除 fetch 文件（单首行内按钮与批量删除共用）：确认后删文件、移除行，不触发扫描；
+// 正在试听要删的歌先停播，其他歌在播不受影响
+async function deleteFetchEntries(selected, confirmText) {
+  if (organizing || refreshingPluginData || !selected.length) return;
+  const names = selected.map((e) => e.file.name);
+  if (!confirm(confirmText)) return;
+  if (names.includes(previewName)) stopPreview();
+  organizing = true;
+  $('refreshFetchBtn').disabled = true;
+  updateSelectAll();
+  for (const e of selected) e.checkbox.disabled = true;
+  setFetchMsg('正在删除 ' + names.length + ' 首…');
+  let r;
+  try { r = await apiPost('/api/delete-fetch', { files: names }); } catch (err) { r = { error: err.message }; }
+  let ok = 0;
+  let failed = 0;
+  if (r.error) {
+    failed = selected.length;
+    for (const e of selected) {
+      e.msg.className = 'file-msg error';
+      e.msg.textContent = '删除失败：' + r.error;
+      e.checkbox.disabled = false;
+    }
+  } else {
+    const byName = {};
+    for (const item of r.results || []) byName[item.file] = item;
+    for (const e of selected) {
+      const item = byName[e.file.name];
+      if (item && item.ok) {
+        ok++;
+        e.card.remove();
+        fetchEntries = fetchEntries.filter((x) => x !== e);
+      } else {
+        failed++;
+        e.msg.className = 'file-msg error';
+        e.msg.textContent = (item && item.error) || '删除失败';
+        e.checkbox.disabled = false;
+      }
+    }
+    renumberFetchList();
+  }
+  organizing = false;
+  $('refreshFetchBtn').disabled = false;
+  updateSelectAll();
+  setFetchMsg(
+    '删除完成：成功 ' + ok + ' 首' + (failed ? '，失败 ' + failed + ' 首（保留在列表）' : '') +
+    (fetchEntries.length ? '；还剩 ' + fetchEntries.length + ' 首待整理' : ''));
+}
+
+$('deleteSelectedBtn').onclick = () => {
+  if (organizing) return;
+  const selected = fetchEntries.filter((e) => e.checkbox.checked);
+  if (!selected.length) {
+    setFetchMsg('先勾选要删除的歌（可单选或全选）');
+    return;
+  }
+  const names = selected.map((e) => e.file.name);
+  deleteFetchEntries(selected,
+    '确定删除勾选的 ' + names.length + ' 首？\n\n' + names.join('\n') + '\n\n删除后无法恢复。');
+};
+
+$('refreshFetchBtn').onclick = () => { if (!refreshingPluginData) loadFetchFiles(); };
+
+loadSettings();
+queueLoadPromise = loadQueue();
+loadFetchFiles();
+</script>
+</body>
+</html>

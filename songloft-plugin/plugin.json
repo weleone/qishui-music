@@ -1,0 +1,13 @@
+{
+  "author": "weleone",
+  "description": "粘贴汽水音乐分享链接，调用自建汽水服务下载；可整理 fetch 目录：改 ID3 标签后移到音乐根目录，整理完触发曲库扫描入库。自用。",
+  "entryPath": "qishui-downloader",
+  "icon": "icon.png",
+  "main": "main.js",
+  "name": "汽水音乐下载",
+  "permissions": [
+    "storage",
+    "fs:music"
+  ],
+  "version": "2026.12.16.33"
+}

@@ -1,0 +1,14 @@
+{
+  "name": "songloft-qishui-plugin",
+  "version": "2026.12.16.33",
+  "private": true,
+  "scripts": {
+    "build": "songloft-plugin build",
+    "dev": "songloft-plugin dev"
+  },
+  "devDependencies": {
+    "@songloft/plugin-builder": "2.28.1",
+    "@songloft/plugin-sdk": "2.29.0",
+    "typescript": "^5.0.0"
+  }
+}
